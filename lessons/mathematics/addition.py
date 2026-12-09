@@ -1,13 +1,17 @@
 import pygame
 
+from .question_generator import generate_addition_question
+
 
 # ==========================================
-# 1. APPLICATION CONFIGURATION
+# 1. CONFIGURATION
 # ==========================================
 
 WIDTH = 1280
 HEIGHT = 720
 FPS = 60
+
+TOTAL_QUESTIONS = 5
 
 WHITE = (255, 255, 255)
 DARK_BLUE = (23, 52, 83)
@@ -16,28 +20,121 @@ BORDER_GREY = (203, 213, 225)
 
 BLUE = (59, 130, 246)
 ORANGE = (245, 158, 11)
-
 GREEN = (22, 163, 74)
 RED = (220, 38, 38)
 
 
 # ==========================================
-# 2. REUSABLE TEXT FUNCTION
+# 2. TEXT RENDERING
 # ==========================================
 
 def draw_text(screen, text, font, color, x, y):
 
-    text_surface = font.render(text, True, color)
+    surface = font.render(text, True, color)
 
-    text_rect = text_surface.get_rect(
-        center=(x, y)
-    )
+    rect = surface.get_rect(center=(x, y))
 
-    screen.blit(text_surface, text_rect)
+    screen.blit(surface, rect)
 
 
 # ==========================================
-# 3. MAIN LESSON FUNCTION
+# 3. BUTTON CREATION
+# ==========================================
+
+def create_answer_buttons(answers):
+
+    buttons = []
+
+    button_width = 280
+    button_height = 120
+    button_gap = 40
+
+    total_width = (
+        len(answers) * button_width
+        + (len(answers) - 1) * button_gap
+    )
+
+    start_x = (WIDTH - total_width) // 2
+
+    for index, answer in enumerate(answers):
+
+        x = start_x + index * (
+            button_width + button_gap
+        )
+
+        rect = pygame.Rect(
+            x, 440, button_width, button_height
+        )
+
+        buttons.append({
+            "value": answer,
+            "rect": rect
+        })
+
+    return buttons
+
+
+# ==========================================
+# 4. REUSABLE BUTTON RENDERING
+# ==========================================
+
+def draw_button(
+    screen, rect, label, font,
+    background, text_color
+):
+
+    pygame.draw.rect(
+        screen,
+        background,
+        rect,
+        border_radius=18
+    )
+
+    pygame.draw.rect(
+        screen,
+        BORDER_GREY,
+        rect,
+        width=2,
+        border_radius=18
+    )
+
+    draw_text(
+        screen,
+        label,
+        font,
+        text_color,
+        rect.centerx,
+        rect.centery
+    )
+
+
+# ==========================================
+# 5. VISUAL MATHEMATICAL OBJECTS
+# ==========================================
+
+def draw_number_group(
+    screen, number, center_x, y, color
+):
+
+    spacing = 58
+    radius = 22
+
+    start_x = center_x - (
+        (number - 1) * spacing
+    ) // 2
+
+    for i in range(number):
+
+        pygame.draw.circle(
+            screen,
+            color,
+            (start_x + i * spacing, y),
+            radius
+        )
+
+
+# ==========================================
+# 6. MAIN APPLICATION
 # ==========================================
 
 def run():
@@ -54,72 +151,58 @@ def run():
 
     # Fonts
     title_font = pygame.font.SysFont(
-        "Arial", 42, bold=True
+        "Arial", 36, bold=True
     )
 
     question_font = pygame.font.SysFont(
-        "Arial", 100, bold=True
+        "Arial", 90, bold=True
     )
 
     answer_font = pygame.font.SysFont(
-        "Arial", 64, bold=True
+        "Arial", 60, bold=True
     )
 
-    instruction_font = pygame.font.SysFont(
-        "Arial", 30
+    normal_font = pygame.font.SysFont(
+        "Arial", 28
     )
 
-    # Mathematical question
-    first_number = 3
-    second_number = 2
+    # Initial lesson state
+    question_number = 1
+    score = 0
 
-    correct_answer = first_number + second_number
-
-    answers = [4, 5, 6]
+    answered = False
+    finished = False
 
     selected_answer = None
     feedback = ""
+
     feedback_color = DARK_BLUE
 
-    # Button configuration
-    buttons = []
+    # Generate the first question
+    question = generate_addition_question()
 
-    button_width = 280
-    button_height = 140
-    button_gap = 40
-
-    total_width = (
-        len(answers) * button_width
-        + (len(answers) - 1) * button_gap
+    buttons = create_answer_buttons(
+        question["answers"]
     )
 
-    start_x = (WIDTH - total_width) // 2
+    # Navigation buttons
+    next_button = pygame.Rect(
+        980, 625, 250, 65
+    )
 
-    # Generate buttons
-    for index, answer in enumerate(answers):
-
-        x = start_x + index * (
-            button_width + button_gap
-        )
-
-        rect = pygame.Rect(
-            x, 460, button_width, button_height
-        )
-
-        buttons.append({
-            "value": answer,
-            "rect": rect
-        })
+    restart_button = pygame.Rect(
+        490, 530, 300, 80
+    )
 
     running = True
 
     # ======================================
-    # 4. MAIN APPLICATION LOOP
+    # 7. APPLICATION LOOP
     # ======================================
 
     while running:
 
-        # Process events
+        # Process user input
         for event in pygame.event.get():
 
             if event.type == pygame.QUIT:
@@ -130,40 +213,91 @@ def run():
                 if event.key == pygame.K_ESCAPE:
                     running = False
 
-                # Reset the current question
-                if event.key == pygame.K_r:
-                    selected_answer = None
-                    feedback = ""
-
             if event.type == pygame.MOUSEBUTTONDOWN:
 
-                if event.button == 1:
+                if event.button != 1:
+                    continue
+
+                # Restart a completed lesson
+                if finished:
+
+                    if restart_button.collidepoint(event.pos):
+
+                        question_number = 1
+                        score = 0
+
+                        answered = False
+                        finished = False
+
+                        selected_answer = None
+                        feedback = ""
+                        feedback_color = DARK_BLUE
+
+                        question = generate_addition_question()
+
+                        buttons = create_answer_buttons(
+                            question["answers"]
+                        )
+
+                # Move to the next question
+                elif answered:
+
+                    if next_button.collidepoint(event.pos):
+
+                        if question_number == TOTAL_QUESTIONS:
+
+                            finished = True
+
+                        else:
+
+                            question_number += 1
+
+                            question = generate_addition_question()
+
+                            buttons = create_answer_buttons(
+                                question["answers"]
+                            )
+
+                            answered = False
+                            selected_answer = None
+                            feedback = ""
+                            feedback_color = DARK_BLUE
+
+                # Select an answer
+                else:
 
                     for button in buttons:
 
-                        if button["rect"].collidepoint(
-                            event.pos
-                        ):
+                        if button["rect"].collidepoint(event.pos):
 
                             selected_answer = button["value"]
 
-                            if selected_answer == correct_answer:
+                            answered = True
+
+                            if selected_answer == question["correct_answer"]:
+
+                                score += 1
 
                                 feedback = "Correct! Well done!"
                                 feedback_color = GREEN
 
                             else:
 
-                                feedback = "Incorrect. Try again!"
+                                feedback = (
+                                    "Correct answer: "
+                                    + str(question["correct_answer"])
+                                )
+
                                 feedback_color = RED
 
+                            break
+
         # ==================================
-        # 5. RENDER THE INTERFACE
+        # 8. RENDER THE HEADER
         # ==================================
 
         screen.fill(WHITE)
 
-        # Header
         pygame.draw.rect(
             screen,
             DARK_BLUE,
@@ -172,115 +306,207 @@ def run():
 
         draw_text(
             screen,
-            "INTERACTIVE MATHEMATICS - ADDITION",
+            "INTERACTIVE MATHEMATICS",
             title_font,
             WHITE,
-            WIDTH // 2,
+            360,
             45
         )
 
-        # Instructions
         draw_text(
             screen,
-            "Select the correct answer",
-            instruction_font,
-            DARK_BLUE,
-            WIDTH // 2,
-            150
+            f"Score: {score}/{TOTAL_QUESTIONS}",
+            normal_font,
+            WHITE,
+            1110,
+            45
         )
 
-        # First group of objects
-        for i in range(first_number):
+        # ==================================
+        # 9. FINAL RESULTS SCREEN
+        # ==================================
 
-            pygame.draw.circle(
-                screen,
-                BLUE,
-                (430 + i * 65, 240),
-                25
-            )
+        if finished:
 
-        # Plus sign
-        draw_text(
-            screen, "+", answer_font,
-            DARK_BLUE, 640, 240
-        )
-
-        # Second group of objects
-        for i in range(second_number):
-
-            pygame.draw.circle(
-                screen,
-                ORANGE,
-                (720 + i * 65, 240),
-                25
-            )
-
-        # Mathematical question
-        question = f"{first_number} + {second_number} = ?"
-
-        draw_text(
-            screen,
-            question,
-            question_font,
-            DARK_BLUE,
-            WIDTH // 2,
-            365
-        )
-
-        # Answer buttons
-        for button in buttons:
-
-            rect = button["rect"]
-            value = button["value"]
-
-            button_color = LIGHT_GREY
-
-            if selected_answer == value:
-
-                if value == correct_answer:
-                    button_color = GREEN
-
-                else:
-                    button_color = RED
-
-            pygame.draw.rect(
-                screen,
-                button_color,
-                rect,
-                border_radius=18
-            )
-
-            pygame.draw.rect(
-                screen,
-                BORDER_GREY,
-                rect,
-                width=2,
-                border_radius=18
-            )
-
-            text_color = DARK_BLUE
-
-            if selected_answer == value:
-                text_color = WHITE
+            percentage = (
+                score / TOTAL_QUESTIONS
+            ) * 100
 
             draw_text(
                 screen,
-                str(value),
-                answer_font,
-                text_color,
-                rect.centerx,
-                rect.centery
+                "Lesson Completed!",
+                question_font,
+                DARK_BLUE,
+                WIDTH // 2,
+                230
             )
 
-        # Feedback
-        draw_text(
-            screen,
-            feedback,
-            instruction_font,
-            feedback_color,
-            WIDTH // 2,
-            660
-        )
+            draw_text(
+                screen,
+                f"{score} / {TOTAL_QUESTIONS}",
+                question_font,
+                GREEN,
+                WIDTH // 2,
+                350
+            )
+
+            draw_text(
+                screen,
+                f"Accuracy: {percentage:.0f}%",
+                title_font,
+                DARK_BLUE,
+                WIDTH // 2,
+                450
+            )
+
+            draw_button(
+                screen,
+                restart_button,
+                "Restart Lesson",
+                normal_font,
+                DARK_BLUE,
+                WHITE
+            )
+
+        # ==================================
+        # 10. QUESTION SCREEN
+        # ==================================
+
+        else:
+
+            draw_text(
+                screen,
+                f"Question {question_number} of {TOTAL_QUESTIONS}",
+                normal_font,
+                DARK_BLUE,
+                170,
+                120
+            )
+
+            # Progress bar
+            progress = (
+                question_number - 1 + int(answered)
+            ) / TOTAL_QUESTIONS
+
+            pygame.draw.rect(
+                screen,
+                LIGHT_GREY,
+                (50, 148, 1180, 12),
+                border_radius=6
+            )
+
+            pygame.draw.rect(
+                screen,
+                BLUE,
+                (50, 148, int(1180 * progress), 12),
+                border_radius=6
+            )
+
+            draw_text(
+                screen,
+                "Select the correct answer",
+                normal_font,
+                DARK_BLUE,
+                WIDTH // 2,
+                190
+            )
+
+            # Visual number groups
+            draw_number_group(
+                screen,
+                question["first_number"],
+                350,
+                260,
+                BLUE
+            )
+
+            draw_text(
+                screen,
+                "+",
+                answer_font,
+                DARK_BLUE,
+                640,
+                260
+            )
+
+            draw_number_group(
+                screen,
+                question["second_number"],
+                930,
+                260,
+                ORANGE
+            )
+
+            # Mathematical expression
+            expression = (
+                f"{question['first_number']} + "
+                f"{question['second_number']} = ?"
+            )
+
+            draw_text(
+                screen,
+                expression,
+                question_font,
+                DARK_BLUE,
+                WIDTH // 2,
+                360
+            )
+
+            # Render answer buttons
+            for button in buttons:
+
+                value = button["value"]
+                rect = button["rect"]
+
+                background = LIGHT_GREY
+                text_color = DARK_BLUE
+
+                if answered:
+
+                    if value == question["correct_answer"]:
+
+                        background = GREEN
+                        text_color = WHITE
+
+                    elif value == selected_answer:
+
+                        background = RED
+                        text_color = WHITE
+
+                draw_button(
+                    screen,
+                    rect,
+                    str(value),
+                    answer_font,
+                    background,
+                    text_color
+                )
+
+            # Feedback and navigation
+            if answered:
+
+                draw_text(
+                    screen,
+                    feedback,
+                    normal_font,
+                    feedback_color,
+                    WIDTH // 2,
+                    590
+                )
+
+                label = "Next Question"
+
+                if question_number == TOTAL_QUESTIONS:
+                    label = "Finish Lesson"
+
+                draw_button(
+                    screen,
+                    next_button,
+                    label,
+                    normal_font,
+                    DARK_BLUE,
+                    WHITE
+                )
 
         pygame.display.flip()
 
@@ -290,7 +516,7 @@ def run():
 
 
 # ==========================================
-# 6. ENTRY POINT
+# 11. ENTRY POINT
 # ==========================================
 
 if __name__ == "__main__":
